@@ -44,11 +44,13 @@ export const RETIRED_PRODUCT_IDS = Object.freeze([
   "snack-carrot-loaf-slice", "snack-lemon-loaf-slice", "snack-chocolate-loaf-slice",
   "snack-cornetto-hazelnut-chocolate", "snack-solero-exotic",
   "extra-add-syrup", "extra-homemade-yogurt-pot",
+  "pasta-garlic-yogurt-pasta",
   "autumn-pumpkin-spice-latte", "autumn-salted-caramel-latte",
   "autumn-toffee-nut-latte", "autumn-hazelnut-cinnamon-latte",
 ]);
 export function isRetiredProduct(item) {
-  return [item?.id, item?.sourceId, item?.priceKey].some(id => RETIRED_PRODUCT_IDS.includes(id));
+  return [item?.id, item?.sourceId, item?.priceKey].some(id => RETIRED_PRODUCT_IDS.includes(id))
+    || (typeof item?.name === "string" && item.name.trim().toLowerCase() === "garlic yogurt pasta");
 }
 
 // Archived IDs remain available to historical records, not new online orders.
@@ -121,7 +123,6 @@ const snackChoices = [
 
 const bowlChoices = [
   "Tomato Pasta",
-  "Garlic Yogurt Pasta",
 ];
 
 const syrupChoices = [
@@ -176,11 +177,30 @@ function withCategory(id, category, items, meta = {}) {
   };
 }
 
+const chickenSpaghettiImage = "assets/cafe-elite-chicken-tomato-spaghetti.webp";
+export const pulledBeefWithChipsImage = "assets/cafe-elite-pulled-beef-with-chips.webp";
+
+export function getProductImageAlt(item) {
+  if (item.image === chickenSpaghettiImage) return "Illustration of chicken and spaghetti in tomato sauce";
+  if (item.image === pulledBeefWithChipsImage) return "Illustration of a slow-cooked pulled beef bun served with chips";
+  return getItemDisplayName(item);
+}
+
+const pulledBeef = { id: "pulled-beef", name: "Slow-Cooked Pulled Beef", price: gbp("7.99"), image: pulledBeefWithChipsImage, description: "Tender, slow-cooked pulled beef with melted cheese and caramelised onions in a brioche bun. Choose your sauces, fresh salad and crispy chips." };
+
 export const menuData = [
   withCategory(
     "signature-picks",
     "Signature Picks",
     [
+      {
+        ...pulledBeef,
+        id: "signature-pulled-beef",
+        sourceId: pulledBeef.id,
+        priceKey: pulledBeef.id,
+        badge: "New",
+        description: "Slow-cooked beef in a brioche bun.",
+      },
       {
         id: "signature-bolognese-bowl",
         sourceId: "pasta-bolognese-bowl",
@@ -198,8 +218,8 @@ export const menuData = [
         priceKey: "pasta-chicken-tomato",
         name: "Chicken Tomato Pasta",
         price: MENU_PRICES.chickenTomatoPasta,
-        description: "Tender chicken and penne in homemade tomato sauce.",
-        image: "assets/cafe-elite-chicken-tomato-pasta.webp",
+        description: "Tender chicken and spaghetti in homemade tomato sauce.",
+        image: chickenSpaghettiImage,
         badge: "Pasta Favourite",
       },
       {
@@ -283,8 +303,8 @@ export const menuData = [
       id: "pasta-chicken-tomato",
       name: "Chicken Tomato Pasta",
       price: MENU_PRICES.chickenTomatoPasta,
-      image: "assets/cafe-elite-chicken-tomato-pasta.webp",
-      description: "Tender chicken pieces and penne pasta tossed in our homemade tomato sauce.",
+      description: "Tender chicken pieces and spaghetti tossed in our homemade tomato sauce.",
+      image: chickenSpaghettiImage,
       ingredients: [...ownerCurrentRecipeDeclarations["pasta-chicken-tomato"].ingredients],
     },
     {
@@ -495,6 +515,13 @@ export const menuData = [
     { id: "tea-blueberry", name: "Blueberry", price: MENU_PRICES.tea },
     { id: "tea-fresh-orange", name: "Fresh Orange", price: MENU_PRICES.tea },
     { id: "tea-italian-lemon", name: "Italian Lemon", price: MENU_PRICES.tea },
+  ]),
+  withCategory("pulled-beef", "Pulled Beef", [
+    pulledBeef,
+  ]),
+  withCategory("sides-extras", "Sides & Extras", [
+    { id: "side-chips", name: "Chips", price: gbp("2.50"), description: "A portion of hot, crispy straight-cut chips." },
+    { id: "side-sauce-pot", name: "Extra Sauce Pot", price: gbp("0.50"), description: "Your choice of sauce, served in a separate pot." },
   ]),
   withCategory("soft-drinks", "Soft Drinks", [
     { id: "soft-coca-cola", name: "Coca Cola", price: MENU_PRICES.softDrink },

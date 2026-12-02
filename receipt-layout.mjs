@@ -61,7 +61,11 @@ export function receiptData(order) {
     phone: safeText(order?.phone) || "Not provided",
     payment: receiptPaymentLabel(order),
     status: specialStatus,
-    items: receiptItems(order?.items),
+    items: receiptItems(order?.items).map((item,index)=>{
+      const saved=order?.pricing?.checkoutItems?.[index];
+      return saved?.ingredientNotice&&saved.displayName===item.name
+        ? {...item,name:saved.name,preparation:saved.details,notice:saved.ingredientNotice}:item;
+    }),
     notes: safeText(order?.notes) || "None",
     total: receiptMoney(order?.amount),
   };
@@ -77,6 +81,7 @@ export function renderReceiptMarkup(order) {
     '<span class="receipt-qty">' + html(item.quantity) + '</span>' +
     '<strong class="receipt-item-name">' + html(item.name) + '</strong>' +
     '<strong class="receipt-item-price">' + html(item.price) + '</strong>' +
+    (item.preparation ? '<div class="receipt-prep">'+html(item.preparation)+'<br>'+html(item.notice)+'</div>' : '') +
     '</div>'
   ).join("") : '<p class="receipt-no-items">No items</p>';
   return '<main class="receipt" aria-label="CAFE ELITE collection order">' +
@@ -124,6 +129,7 @@ export const RECEIPT_CSS = [
   '.receipt-qty { font-weight:800; white-space:nowrap; }',
   '.receipt-item-name { font-weight:700; min-width:0; }',
   '.receipt-item-price { font-weight:800; white-space:nowrap; text-align:right; font-variant-numeric:tabular-nums; }',
+  '.receipt-prep { grid-column:1/-1; line-height:1.4; }',
   '.receipt-no-items { margin:0; font-size:10pt; }',
   '.receipt-notes { border-bottom:1.2px solid #111; padding:3mm 0 4mm; break-inside:avoid; }',
   '.receipt-notes h2 { font-size:11pt; font-weight:900; margin:0 0 1.5mm; }',
@@ -185,6 +191,7 @@ export function receiptPlainText(order, width = 42) {
   for (const item of r.items) {
     const label=(item.quantity ? item.quantity+" " : "") + item.name;
     text.push(...(item.price ? flush(label,item.price) : wrapWords(label,width)));
+    if(item.preparation)text.push(...wrapWords(item.preparation,width),...wrapWords(item.notice,width));
   }
   text.push(line,"ORDER NOTES",...wrapWords(r.notes,width),line,
     ...flush("TOTAL",r.total),line,"");

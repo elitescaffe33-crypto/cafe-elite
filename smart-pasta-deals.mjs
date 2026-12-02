@@ -1,24 +1,24 @@
-import { getItemKey, priceToPence } from "./menu-data.mjs";
+import { getItemKey, priceToPence, isRetiredProduct } from "./menu-data.mjs";
 
 // Prices come only from the approved catalogue and trusted menu settings.
 export const PASTA_GROUPS = Object.freeze([
   { id: "premium", name: "Premium Pasta Deal", products: ["pasta-bolognese-bowl", "pasta-chicken-tomato"],
     offers: [[2, "deal-bolognese-any-two"], [3, "deal-bolognese-any-three"], [4, "deal-bolognese-family-feast"]] },
-  { id: "classic", name: "Classic Pasta Deal", products: ["pasta-tomato-pasta", "pasta-garlic-yogurt-pasta"],
+  { id: "classic", name: "Classic Pasta Deal", products: ["pasta-tomato-pasta"],
     offers: [[2, "deal-any-two-bowls"], [3, "deal-any-three-bowls"], [4, "deal-family-feast-four-bowls"]] },
 ]);
 export const LEGACY_PASTA_DEAL_IDS = new Set(PASTA_GROUPS.flatMap(group => group.offers.map(([, id]) => id)));
 
 export function visibleMenuItems(group) {
-  const order = ["pasta-bolognese-bowl", "pasta-chicken-tomato", "pasta-garlic-yogurt-pasta", "pasta-tomato-pasta"];
+  const order = ["pasta-bolognese-bowl", "pasta-chicken-tomato", "pasta-tomato-pasta"];
   const rank = item => order.includes(item.id) ? order.indexOf(item.id) : order.length;
-  const entries = group.items.map((item, itemIndex) => ({ item, itemIndex })).filter(({ item }) => !LEGACY_PASTA_DEAL_IDS.has(item.id));
+  const entries = group.items.map((item, itemIndex) => ({ item, itemIndex })).filter(({ item }) => !LEGACY_PASTA_DEAL_IDS.has(item.id) && !isRetiredProduct(item));
   return group.id === "pasta" ? entries.sort((a, b) => rank(a.item) - rank(b.item)) : entries;
 }
 
 export function availablePastaOffers(groups, settings = {}) {
   const hidden = new Set(settings.menuCustom?.hiddenItems || []);
-  const products = new Map(groups.flatMap(group => group.items).filter(item => !item.sourceId && item.active !== false && item.orderable !== false
+  const products = new Map(groups.flatMap(group => group.items).filter(item => !item.sourceId && !isRetiredProduct(item) && item.active !== false && item.orderable !== false
     && !hidden.has(getItemKey(item)) && !hidden.has(item.name)).map(item => [item.id, item]));
   return PASTA_GROUPS.map(group => ({ ...group,
     products: group.products.filter(id => products.has(id)),

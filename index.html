@@ -17,6 +17,7 @@
     <link rel="icon" href="assets/caffe-elite-logo.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="ux-refinements.css" />
+    <link rel="stylesheet" href="pulled-beef.css" />
     <!-- PUBLIC_METADATA -->
   </head>
   <body>
@@ -189,6 +190,7 @@
           <p class="section-intro">Freshly made favourites and seasonal flavours, ready for your next visit.</p>
         </div>
 
+        <div id="beef-promo-slot"><!-- PULLED_BEEF_PROMO --></div>
         <div class="new-product-grid" aria-label="New CAFE ELITE favourites">
           <article class="new-product-card" id="fresh-baguettes" aria-labelledby="fresh-baguettes-title">
             <figure class="new-product-media">
@@ -220,14 +222,14 @@
             </div>
           </article>
 
-          <article class="new-product-card new-product-card--chicken" id="new-chicken-tomato" aria-labelledby="new-chicken-title">
+          <article class="new-product-card new-product-card--chicken" id="new-chicken-tomato" aria-labelledby="new-chicken-title" itemscope itemtype="https://schema.org/MenuItem">
             <figure class="new-product-media">
-              <img src="assets/cafe-elite-chicken-tomato-pasta.webp" alt="Chicken Tomato Pasta at CAFE ELITE" loading="lazy" width="1536" height="1024" />
+              <img itemprop="image" src="assets/cafe-elite-chicken-tomato-spaghetti.webp" alt="Illustration of chicken and spaghetti in tomato sauce" loading="lazy" decoding="async" width="1536" height="1024" />
             </figure>
             <div class="new-product-body">
               <p class="new-product-kicker">New</p>
-              <h3 id="new-chicken-title">Chicken Tomato Pasta</h3>
-              <p class="new-product-summary">Tender chicken pieces and penne pasta tossed in our homemade tomato sauce.</p>
+              <h3 id="new-chicken-title" itemprop="name">Chicken Tomato Pasta</h3>
+              <p class="new-product-summary">Tender chicken pieces and spaghetti tossed in our homemade tomato sauce.</p>
               <div class="new-product-footer">
                 <p class="promo-price" data-price-product="pasta-chicken-tomato">&pound;8.99</p>
                 <a class="button primary" href="#menu-pasta" data-menu-category="pasta" data-menu-product="pasta-chicken-tomato">Choose pasta</a>
@@ -257,7 +259,7 @@
           <p class="eyebrow">Our signature</p>
           <h2 id="signature-title">Signature Picks</h2>
           <p class="section-intro">
-            Four favourites, handpicked from across the CAFE ELITE menu.
+            Favourites, handpicked from across the CAFE ELITE menu.
           </p>
         </div>
         <div class="signature-grid" id="signatureGrid"></div>

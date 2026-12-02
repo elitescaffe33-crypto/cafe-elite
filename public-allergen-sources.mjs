@@ -2,17 +2,20 @@
 // No `May Contain` claim is inferred when a supplier statement is absent.
 const tomatoSauce = [
   "Chopped tomato", "Dried tomato", "Onion", "Tomato paste",
-  "Sunflower oil", "Salt", "Pepper", "Garlic powder",
+  "Sunflower oil", "Salt", "Pepper", "Schwartz Garlic Granules",
 ];
 const tomatoSauceText = "Homemade CAFE ELITE tomato sauce (" + tomatoSauce.join(", ") + ")";
 
-// 1 November 2026: current Chicken Tomato Pasta recipe and labelled pasta
-// precautionary allergens, transcribed directly from the café owner. This
+// 30 November 2026: owner changed Chicken Tomato Pasta from penne to spaghetti.
+// V1.1 owner confirms it is the same spaghetti as the other pasta dishes.
+// Archived sibling owner-review supplier-evidence.json, dececco-spaghetti-12,
+// records SOYA and MUSTARD from De Cecco. On 2 December the owner confirmed No. 12.
+// Original recipe evidence was transcribed directly from the café owner. This
 // declaration applies ONLY to Chicken Tomato Pasta, not plain Tomato Pasta.
 export const ownerCurrentRecipeDeclarations = Object.freeze({
   "pasta-chicken-tomato": Object.freeze({
     ingredients: Object.freeze([
-      "Penne pasta (WHEAT)",
+      "Spaghetti (WHEAT)",
       "cooked chicken breast (chicken, salt)",
       "chopped tomatoes",
       "tomato purée",
@@ -25,7 +28,7 @@ export const ownerCurrentRecipeDeclarations = Object.freeze({
     ]),
     allergens: Object.freeze(["WHEAT (GLUTEN)", "MILK"]),
     mayContain: Object.freeze(["SOYA", "MUSTARD"]),
-    mayContainSource: "pasta",
+    mayContainSource: "De Cecco Spaghetti No. 12 manufacturer reference",
   }),
 });
 

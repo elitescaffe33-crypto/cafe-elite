@@ -1,5 +1,8 @@
+import {isPulledMeal,normaliseMealOptions,mealAllergenText} from "./pulled-beef.mjs";
+import {renderPulledCard,readPulledCard,refreshPulledCard} from "./pulled-beef-ui.mjs";
+import {renderBeefPromotion} from "./public-content.mjs";
 import { basketIdentifiers, saveBasket, restoreBasket, randomAttemptId, ATTEMPT_STORAGE_KEY } from "./basket-storage.mjs";
-import { getGroupId, getItemKey, getItemOrderName, getItemDisplayName, getChoiceDisplayName, getDisplayDetails, menuData, isDrinkCustomisable, defaultDrinkMilk, MILK_CHOICES, SYRUP_MODIFIER_CHOICES, drinkSyrupSurchargePence, requiresSandwichBreadChoice, SANDWICH_BREAD_CHOICES, MUFFIN_FLAVOURS } from "./menu-data.mjs";
+import { getGroupId, getItemKey, getItemOrderName, getItemDisplayName, getProductImageAlt, pulledBeefWithChipsImage, getChoiceDisplayName, getDisplayDetails, menuData, isDrinkCustomisable, defaultDrinkMilk, MILK_CHOICES, SYRUP_MODIFIER_CHOICES, drinkSyrupSurchargePence, requiresSandwichBreadChoice, SANDWICH_BREAD_CHOICES, MUFFIN_FLAVOURS } from "./menu-data.mjs";
 import { defaultSiteSettings, getOrderingStatus, mergeSettings } from "./site-settings.mjs";
 
 import { allergenDisclosure, selectedAllergenSummary, renderPastaPromotions, supplierGlutenFreeBadge } from "./public-content.mjs";
@@ -196,6 +199,7 @@ function priceToNumber(price) {
 }
 
 function getBasketItemPrice(item) {
+  if(isPulledMeal(item.id))return priceBasket([item],activeMenuData,activeSettings).total/100;
   return priceToNumber(getItemPrice(item))
     + (isDrinkCustomisable(item) ? drinkSyrupSurchargePence(item.dealChoices || {}) / 100 : 0);
 }
@@ -211,6 +215,7 @@ function findMenuItemById(productId) {
 }
 
 function renderHomepagePromoPrices() {
+  document.querySelector("#beef-promo-slot").innerHTML=renderBeefPromotion(activeMenuData,activeSettings);
   promoPriceTargets.forEach((target) => {
     const item = findMenuItemById(target.dataset.priceProduct);
     if (!item) return;
@@ -237,7 +242,7 @@ function setCartStep(step, focus = true) {
     document.querySelector("#paymentDetails").textContent = [
       data.get("customerName"), "Today at " + data.get("time") + " (London time)",
       data.get("phone"), data.get("email"), data.get("notes"),
-      "Your items and choices:", ...basket.map(item => getItemLabel(item)),
+      "Your items and choices:", ...basket.map(item => [getItemLabel(item),isPulledMeal(item.id)?mealAllergenText(normaliseMealOptions(item.id,item.dealChoices)):""].filter(Boolean).join("\n")),
       "Please check allergies with our team before payment. Notes are not allergy approval.",
     ].filter(Boolean).join("\n");
   }
@@ -454,6 +459,26 @@ function renderMenu() {
   renderHomepagePromoPrices();
 }
 
+// Use both sticky navigation heights, including mobile/landscape layout changes.
+function menuPanelOccluded() {
+  const panel = document.querySelector("#menu-panel");
+  const browser = document.querySelector("#menuCategoryBrowser");
+  if (!panel || !browser) return false;
+  return panel.getBoundingClientRect().top < browser.getBoundingClientRect().bottom + 8;
+}
+
+function scrollToMenuTarget(target = document.querySelector("#menu-panel")) {
+  if (!target) return;
+  const header = document.querySelector(".site-header");
+  const browser = document.querySelector("#menuCategoryBrowser");
+  const top = window.scrollY + target.getBoundingClientRect().top
+    - (header?.getBoundingClientRect().height || 0)
+    - (browser?.getBoundingClientRect().height || 0) - 12;
+  // A single immediate vertical scroll prevents a pending smooth scroll from
+  // moving the heading back underneath the sticky category bar.
+  window.scrollTo({ top: Math.max(0, top), behavior: "instant" });
+}
+
 function selectMenuCategory(categoryId, { scroll = false, focusTab = false } = {}) {
   if (categoryId === "signature-picks" || !activeMenuData.some((group) => getGroupId(group) === categoryId)) return;
   activeMenuCategoryId = categoryId;
@@ -461,10 +486,7 @@ function selectMenuCategory(categoryId, { scroll = false, focusTab = false } = {
   renderMenu();
   history.replaceState(null, "", `#menu-${categoryId}`);
 
-  if (scroll) {
-    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-    menuSection.scrollIntoView({ behavior, block: "start" });
-  }
+  if (scroll || (focusTab && menuPanelOccluded())) scrollToMenuTarget();
 
   window.requestAnimationFrame(() => {
     const activeTab = menuCategoryNav.querySelector(`[data-menu-tab="${categoryId}"]`);
@@ -485,17 +507,20 @@ function renderSignaturePicks() {
   signatureGrid.innerHTML = signatureGroup.items
     .map((item, itemIndex) => {
       const badge = item.badge || "Signature";
+      const beefPick = item.sourceId === "pulled-beef";
       return `
         <article class="signature-card ${item.image ? "has-image" : "no-image"}">
-          ${item.image ? `<div class="signature-photo-frame"><img class="signature-photo" src="${escapeHtml(item.image)}" alt="${escapeHtml(getItemDisplayName(item))}" loading="lazy" decoding="async"></div>` : ""}
+          ${item.image ? `<div class="signature-photo-frame"><img class="signature-photo" src="${escapeHtml(item.image)}" alt="${escapeHtml(getProductImageAlt(item))}" loading="lazy" decoding="async"></div>` : ""}
           <div class="signature-card-body">
-            <span class="signature-badge">${escapeHtml(badge)}</span>
+            <span class="signature-badge">${item.image === pulledBeefWithChipsImage ? "Serving illustration · With chips" : escapeHtml(badge)}</span>
             <h3>${escapeHtml(getItemDisplayName(item))}</h3>
             ${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}
             <div class="signature-card-foot">
-              <strong>${escapeHtml(getItemPrice(item))}</strong>
+              <strong>${beefPick ? "From " : ""}${escapeHtml(getItemPrice(item))}</strong>
               ${
-                item.deal
+                beefPick && item.orderable !== false
+                  ? `<a class="button primary" href="#menu-pulled-beef" data-menu-category="pulled-beef" data-menu-product="pulled-beef">Build your meal</a>`
+                  : item.deal
                   ? `<button class="button outline signature-jump" type="button" data-target-group="${signatureGroupIndex}" data-target-item="${itemIndex}">Choose</button>`
                   : `<button class="button primary signature-add" type="button" data-group="${signatureGroupIndex}" data-item="${itemIndex}" ${item.orderable === false ? "disabled" : ""}>${item.orderable === false ? "Sold out" : "Add"}</button>`
               }
@@ -575,13 +600,14 @@ function selectedCupcake(card) {
 }
 
 function renderStandardItem(item, groupIndex, itemIndex) {
+  if(isPulledMeal(item.id))return renderPulledCard(item,groupIndex,itemIndex,activeMenuData,getItemPrice);
   const price = getItemPrice(item);
   const hasDrinkOptions = isDrinkCustomisable(item);
   const hasSandwichBreadChoice = requiresSandwichBreadChoice(item);
   const isMuffin = item.id === "snack-muffins";
   return `
     <article class="menu-product-card ${item.image ? "has-image" : ""}" data-group="${groupIndex}" data-item="${itemIndex}" data-product-id="${item.id || getItemKey(item)}">
-      ${item.image ? `<img class="menu-product-image" src="${escapeHtml(item.image)}" alt="${escapeHtml(getItemDisplayName(item))}" loading="lazy">` : ""}
+      ${item.image ? `<img class="menu-product-image" src="${escapeHtml(item.image)}" alt="${escapeHtml(getProductImageAlt(item))}" loading="lazy">` : ""}
       <div class="menu-product-body">
         <div class="menu-item-head">
           ${item.badge ? `<span class="item-badge">${item.badge}</span>` : ""}
@@ -736,7 +762,7 @@ function renderBasket() {
     const label = item.name;
     const scope = `data-indices="${indices.join(",")}"`;
     const price = component ? "" : `<span>${money(item.lineTotal)}</span>`;
-    return `<li><div class="basket-item-copy"><strong>${escapeHtml(label)}</strong>${item.details ? '<small>' + escapeHtml(getDisplayDetails(item.details)) + '</small>' : ''}${isDrinkCustomisable(basket[indices[0]]) ? '<small>Drink allergens and cross-contact depend on the milk and syrup selected. <a href="allergens.html">Ask us before paying.</a></small>' : ''}${price}</div>
+    return `<li><div class="basket-item-copy"><strong>${escapeHtml(label)}</strong>${item.details ? '<small>' + escapeHtml(getDisplayDetails(item.details)) + '</small>' : ''}${isDrinkCustomisable(basket[indices[0]]) ? '<small>Drink allergens and cross-contact depend on the milk and syrup selected. <a href="allergens.html">Ask us before paying.</a></small>' : ''}${item.ingredientNotice ? `<details><summary>Selected allergens</summary><small>${escapeHtml(item.ingredientNotice)}</small></details>` : ""}${price}</div>
       <div class="basket-quantity"><button type="button" data-basket-action="decrease" data-index="${indices[0]}" ${scope} aria-label="Decrease quantity of ${escapeHtml(label)}">&minus;</button><span aria-label="Quantity">${indices.length}</span><button type="button" data-basket-action="increase" data-index="${indices[0]}" ${scope} aria-label="Increase quantity of ${escapeHtml(label)}">+</button></div>
       <button class="remove-item" type="button" data-basket-action="remove" data-index="${indices[0]}" ${scope} aria-label="Remove ${escapeHtml(label)} from this group">Remove</button></li>`;
   };
@@ -1083,6 +1109,18 @@ menuGrid.addEventListener("click", (event) => {
     return;
   }
 
+  const mealButton=event.target.closest(".pulled-add");
+  if(mealButton){
+    const card=mealButton.closest(".pulled-builder"), item=activeMenuData[card.dataset.group]?.items[card.dataset.item];
+    try{
+      const {meal,drink}=readPulledCard(card,item,activeMenuData,getItemPrice);
+      const additions=[{...item,dealChoices:meal.options,details:meal.details.join("; ")},...(drink?[drink]:[])];
+      priceBasket([...basket,...additions],activeMenuData,activeSettings);
+      basket.push(...additions);
+      renderBasket();playBasketChime();burstBasketCount();
+    }catch(error){card.querySelector("[data-meal-allergens]").textContent=error.message;}
+    return;
+  }
   const dealButton = event.target.closest(".deal-add");
   if (dealButton) {
     addDealToBasket(dealButton.closest(".deal-builder"));
@@ -1138,6 +1176,8 @@ menuGrid.addEventListener("click", (event) => {
 });
 
 menuGrid.addEventListener("change", event => {
+  const builder=event.target.closest(".pulled-builder");
+  if(builder){refreshPulledCard(builder,activeMenuData[builder.dataset.group].items[builder.dataset.item],activeMenuData,getItemPrice);return;}
   if (!event.target?.matches?.("[data-cupcake-choice]")) return;
   const card = event.target.closest(".cupcake-card");
   const selected = selectedCupcake(card);
@@ -1207,7 +1247,7 @@ signatureGrid?.addEventListener("click", (event) => {
   activeMenuCategoryId = getGroupId(targetGroup);
   openDealKey = `${jumpButton.dataset.targetGroup}-${jumpButton.dataset.targetItem}`;
   renderMenu();
-  menuSection.scrollIntoView({ behavior: "smooth", block: "start" });
+  scrollToMenuTarget();
 });
 
 menuCategoryNav.addEventListener("click", (event) => {
@@ -1242,11 +1282,12 @@ document.addEventListener("click", (event) => {
   if (!categoryLink) return;
   event.preventDefault();
   const productId = categoryLink.dataset.menuProduct;
-  selectMenuCategory(categoryLink.dataset.menuCategory, { scroll: true, focusTab: !productId });
+  selectMenuCategory(categoryLink.dataset.menuCategory, { scroll: !productId, focusTab: !productId });
   if (productId) {
     const card = [...menuGrid.querySelectorAll("[data-product-id]")].find(card => card.dataset.productId === productId);
-    card?.scrollIntoView({ block: "center", behavior: "auto" });
-    card?.querySelector(".menu-add")?.focus({ preventScroll: true });
+    if (isPulledMeal(productId)) scrollToMenuTarget();
+    else if (card) scrollToMenuTarget(card);
+    card?.querySelector(isPulledMeal(productId)?"input:not(:disabled),select:not(:disabled)":".menu-add")?.focus({ preventScroll: true });
   }
 });
 basketList.addEventListener("click", (event) => {
@@ -1359,6 +1400,10 @@ renderMenu();
 loadSettings().then(() => {
   try { basket.push(...restoreBasket(localStorage, activeMenuData, activeSettings)); } catch { /* Storage is optional. */ }
   basketReady = true;
+  window.requestAnimationFrame(() => {
+    revealActiveTab();
+    if (hashCategory === activeMenuCategoryId && categoryFromHash() === hashCategory && window.scrollY < 16) scrollToMenuTarget();
+  });
   renderBasket();
   updateOrderingControls();
   window.setInterval(updateOrderingControls, 60_000);

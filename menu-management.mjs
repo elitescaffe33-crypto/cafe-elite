@@ -1,7 +1,8 @@
 import { menuData, getItemKey, isRetiredProduct, slugify } from "./menu-data.mjs";
 import { PUBLIC_ASSET_PATHS, isUploadedProductPhoto } from "./public-asset-allowlist.mjs";
 
-export const managerPhotos = Object.freeze(PUBLIC_ASSET_PATHS.filter(path => path.startsWith("assets/") && !path.includes("manager-icon") && /\.(jpg|jpeg|png|webp)$/i.test(path)));
+const archivedPennePhoto = "assets/cafe-elite-chicken-tomato-pasta.webp";
+export const managerPhotos = Object.freeze(PUBLIC_ASSET_PATHS.filter(path => path.startsWith("assets/") && path !== archivedPennePhoto && !path.includes("manager-icon") && /\.(jpg|jpeg|png|webp)$/i.test(path)));
 const photos = new Set(managerPhotos);
 const validPhoto = path => photos.has(path) || isUploadedProductPhoto(path);
 const base = menuData.flatMap(group => group.items);
@@ -63,12 +64,12 @@ export function validateMenuSettings(next, previous = {}) {
   for (const [id, item] of Object.entries(overrides)) {
     const product = canonical.get(id) || (custom.customItems || []).find(entry => customProductId(entry) === id);
     // Retain unchanged archived seasonal settings, but never permit editing or reactivation.
-    if (product && isRetiredProduct(product) && id.startsWith("autumn-") && Object.hasOwn(previous.menuOverrides || {}, id) && JSON.stringify(previous.menuOverrides[id]) === JSON.stringify(item)) continue;
+    if (product && isRetiredProduct(product) && (id.startsWith("autumn-") || id === "pasta-garlic-yogurt-pasta") && Object.hasOwn(previous.menuOverrides || {}, id) && JSON.stringify(previous.menuOverrides[id]) === JSON.stringify(item)) continue;
     if (!product || isRetiredProduct(product) || !plain(item)) fail("Unknown or retired product reference.");
     if (Object.keys(item).some(key => !["displayName", "description", "image", "status"].includes(key))) fail("Unsupported product edit. IDs, ingredients, categories and variants are protected.");
     if (item.displayName !== undefined) text(item.displayName, 100, "product name", true);
     if (item.description !== undefined) text(item.description, 1000, "description");
-    if (item.image !== undefined && item.image !== "" && !validPhoto(item.image)) fail("Choose an approved existing photograph.");
+    if (item.image !== undefined && item.image !== "" && !validPhoto(item.image) && !(item.image === archivedPennePhoto && previous.menuOverrides?.[id]?.image === archivedPennePhoto)) fail("Choose an approved existing photograph.");
     if (item.status !== undefined && !["active", "sold_out", "hidden"].includes(item.status)) fail("Invalid product status.");
   }
 }

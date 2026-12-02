@@ -968,3 +968,12 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 }
 body.has-basket .manager-return-link { bottom:calc(92px + env(safe-area-inset-bottom)); }
 .manager-return-link:focus-visible { outline:3px solid #ffdc81; outline-offset:3px; }
+
+/* Three active pasta dishes. Photo of previous penne recipe is retained in the archive, not displayed. */
+@media (min-width: 1100px) { .menu-card--pasta > ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.signature-card .signature-photo-frame:has(> img[src="assets/cafe-elite-chicken-tomato-spaghetti.webp"]) {
+  aspect-ratio: 3 / 2;
+}
+.signature-card .signature-photo-frame > img[src="assets/cafe-elite-chicken-tomato-spaghetti.webp"] {
+  object-fit: contain;
+}

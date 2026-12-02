@@ -60,10 +60,7 @@ export const partialAllergenHints = Object.freeze({
         "Cereals containing gluten",
         "Milk"
       ],
-      "supplierMayContain": [
-        "Mustard",
-        "Soya"
-      ],
+      "supplierMayContain": ["Soya", "Mustard"],
       "incomplete": true,
       "hasSupplierComponents": true
     },

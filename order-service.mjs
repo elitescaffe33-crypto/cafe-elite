@@ -55,8 +55,8 @@ export function stripeCheckoutParams(order, origin) {
     params.set(`line_items[${index}][quantity]`, String(item.quantity));
     params.set(`line_items[${index}][price_data][currency]`, order.pricing.currency);
     params.set(`line_items[${index}][price_data][unit_amount]`, String(item.unitPrice));
-    params.set(`line_items[${index}][price_data][product_data][name]`, item.displayName);
-    params.set(`line_items[${index}][price_data][product_data][description]`, item.category);
+    params.set(`line_items[${index}][price_data][product_data][name]`, item.ingredientNotice ? item.name : item.displayName);
+    params.set(`line_items[${index}][price_data][product_data][description]`, item.ingredientNotice ? item.details : item.category);
   });
   return params;
 }

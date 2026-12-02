@@ -1,0 +1,52 @@
+#beef-promo-slot:not(:empty){max-width:1160px;margin:0 auto 20px}
+#beef-promo-slot .beef-promo {
+  display: grid; grid-template-columns: minmax(0,1fr); align-items: center;
+  background: #102538; color: #fff9ed; border: 1px solid #ae894c;
+  text-align: left; border-radius: 6px; overflow: hidden;
+}
+.beef-promo-content { padding: clamp(20px,4vw,46px); display: grid; gap: 18px; }
+.beef-promo-media, .meal-serving-media { margin: 0; background: #0b1925; color: #fff4de; }
+.beef-promo-media img, .meal-serving-media img { display: block; width: 100%; height: auto; object-fit: contain; }
+.beef-promo-media figcaption, .meal-serving-media figcaption {
+  padding: 7px 12px; color: inherit; text-align: center; font: 500 .82rem/1.4 system-ui;
+}
+.meal-serving-media img { max-height: 420px; }
+@media (min-width: 760px) {
+  #beef-promo-slot .beef-promo:has(.beef-promo-media) { grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); }
+}
+.beef-promo .meal-eyebrow,.pulled-builder .item-badge{font:700 .76rem/1.5 system-ui;color:#f0cc93;text-transform:uppercase}
+#beef-promo-slot h3{color:#fff4de;font:700 clamp(1.65rem,3.5vw,2.75rem)/1.08 Georgia,serif;text-transform:uppercase;margin:4px 0}.beef-promo h3 em{color:#edc784}
+.beef-promo-order p{margin:0 0 5px;color:#fff3df}.beef-promo-order .button{margin-top:6px}
+.menu-card.menu-card--pulled-beef>ul{grid-template-columns:minmax(0,1fr)}
+.menu-card.menu-card--sides-extras>ul{grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));align-items:start}
+.menu-card .pulled-builder{display:block;height:auto;min-width:0;scroll-margin-top:100px;color:#192b38;background:#fffaf1}
+.pulled-builder .menu-product-body{display:grid;grid-template-columns:minmax(0,1fr);padding:20px;gap:14px;text-align:left}
+.pulled-builder .menu-item-name{color:#172c3d;font:700 1.55rem/1.15 Georgia,serif;margin:5px 0}
+.pulled-builder .meal-heading p{margin:6px 0}.pulled-builder .item-badge{color:#78501c}
+.pulled-builder .menu-product-image{display:block;max-height:380px;object-fit:contain}
+.meal-field{border:0;padding:0;margin:0;min-width:0;display:flex;gap:7px;flex-wrap:wrap}
+.meal-field legend{font-weight:700;padding:0;margin-bottom:7px}
+.meal-option{display:inline-flex;align-items:center;min-height:44px;gap:7px;border:1px solid #c9bda8;color:#233747;background:#fffdf8;border-radius:5px;padding:7px 10px;cursor:pointer;font:500 .92rem/1.4 system-ui}
+.meal-option:has(:checked){background:#f4ead8;border-color:#96713d}.meal-option:has(:disabled){opacity:.65;cursor:not-allowed}
+.meal-option input{accent-color:#835d26;width:16px;height:16px;margin:0}
+.meal-fold,.meal-pot-box{border-top:1px solid #d8ccb7}.pulled-builder summary{cursor:pointer;min-height:44px;padding-block:11px;color:#193447;font-weight:650}
+.meal-fold[open] .meal-field{margin:8px 0 14px}.meal-pot-row{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:7px}
+.pulled-builder .meal-pot-row{display:grid;grid-template-columns:minmax(0,1fr) 4.5rem;gap:14px;font-weight:550}
+.pulled-builder .meal-pot-row select{width:100%}
+.pulled-builder select{min-height:44px;max-width:100%;background:white;color:#182e40;font-size:16px}
+.meal-allergen-tag{display:block;font-size:.78rem;color:#655137}.meal-allergens{border-left:3px solid #af8447;padding:8px 12px;background:#f3ede0;font:.89rem/1.45 system-ui}
+.meal-allergens p{margin:0 0 5px}.meal-drink-label{display:grid;gap:6px;width:100%}
+.pulled-builder .menu-product-footer{border-top:1px solid #d8ccb7;padding-top:12px;display:flex;gap:10px;justify-content:space-between;align-items:center}
+.pulled-builder .menu-product-footer small{font-size:.83rem}.pulled-builder :focus-visible{outline:3px solid #855e1f;outline-offset:2px}
+.meal-preview-note{padding:6px 10px;text-align:center;background:#f4d99a;color:#182a39;font:700 .85rem/1.4 system-ui}
+@media(min-width:800px){.menu-card--pulled-beef .pulled-builder .menu-product-body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px 30px}.menu-card--pulled-beef .meal-heading,.menu-card--pulled-beef .menu-product-footer{grid-column:1/-1}}
+@media(min-width:800px){
+ .menu-card--pulled-beef .pulled-builder .menu-product-body{grid-template-columns:minmax(0,3fr) minmax(280px,2fr);grid-template-rows:auto repeat(5,auto);gap:8px 36px;padding:24px}
+ .menu-card--pulled-beef .meal-heading{border-bottom:1px solid #d8ccb7;padding-bottom:14px;margin-bottom:6px}
+ .menu-card--pulled-beef :is(.meal-field,.meal-fold,.meal-pot-box,.meal-unavailable){grid-column:1}
+ .menu-card--pulled-beef .meal-allergens{grid-column:2;grid-row:2/5}
+ .menu-card--pulled-beef .allergen-info{grid-column:2;grid-row:5}
+ .menu-card--pulled-beef .menu-product-footer{grid-column:2;grid-row:6}
+}
+.pulled-builder .pulled-add{min-height:44px}
+@media(max-width:440px){.beef-promo-content{gap:13px}.pulled-builder .menu-product-body{padding:14px;gap:9px}}

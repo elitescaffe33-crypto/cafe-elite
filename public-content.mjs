@@ -1,4 +1,5 @@
-import { getGroupId, getItemKey, getItemDisplayName, priceToPence, onlineMenuGroups } from "./menu-data.mjs";
+import { isPulledMeal, mealDisclosure, CHIPS_ADD, CHIPS_ID, PULLED_ID } from "./pulled-beef.mjs";
+import { getGroupId, getItemKey, getItemDisplayName, getProductImageAlt, pulledBeefWithChipsImage, priceToPence, onlineMenuGroups } from "./menu-data.mjs";
 import { availablePastaOffers, visibleMenuItems } from "./smart-pasta-deals.mjs";
 import { partialAllergenHints } from "./partial-allergen-hints.mjs";
 import { recordedProductIngredients, selectedSupplierPanels, ownerCurrentRecipeDeclarations } from "./public-allergen-sources.mjs";
@@ -54,7 +55,7 @@ export const documentedIngredientWarnings = Object.freeze({
   "snack-muffins": { contains: ["Wheat (gluten)", "Egg", "Milk"], mayContain: null,
     note: "Chocolate Chip and Double Chocolate also list Soya. Each muffin flavour requires its own supplier and precautionary allergen check." },
   "pasta-bolognese-bowl": { contains: ["Wheat (gluten)"], mayContain: null, note: "This identifies the spaghetti ingredient only; sauce declarations remain incomplete." },
-  "pasta-chicken-tomato": { contains: ["Wheat (gluten)", "Milk"], mayContain: ["Soya", "Mustard"], note: "Current café recipe and pasta may-contain information provided by the owner; kitchen cross-contact must be checked separately." },
+  "pasta-chicken-tomato": { contains: ["Wheat (gluten)", "Milk"], mayContain: ["Soya", "Mustard"], note: "The supplier precaution applies to the De Cecco No. 12 spaghetti." },
   "pasta-tomato-pasta": { contains: ["Wheat (gluten)"], mayContain: null, note: "This identifies the spaghetti ingredient only; sauce declarations remain incomplete." },
   "pasta-garlic-yogurt-pasta": { contains: ["Wheat (gluten)", "Milk"], mayContain: null, note: "This identifies the pasta and homemade dairy-yogurt ingredients only; other supplier information remains incomplete." },
 });
@@ -98,6 +99,7 @@ export function selectedAllergenSummary(item, selectedOptions = {}) {
 
 export function allergenDisclosure(item) {
   const productId = item?.sourceId || item?.id;
+  if (isPulledMeal(productId)) return mealDisclosure(productId, escapeMarkup);
   // The café owner has supplied a current recipe plus the pasta's own
   // precautionary notice for this exact dish. Do not apply to plain Tomato
   // Pasta, or keep showing an obsolete "sauce incomplete" warning.
@@ -171,6 +173,20 @@ export function renderPastaPromotions(groups, settings) {
   return promos ? `<div class="pasta-promotions">${promos}</div>` : "";
 }
 
+export function renderBeefServingFigure(item, className) {
+  if (!item.image) return "";
+  const approved = item.image === pulledBeefWithChipsImage;
+  return `<figure class="${className}"><img src="${escapeMarkup(item.image)}" alt="${escapeMarkup(getProductImageAlt(item))}" loading="lazy" decoding="async"${approved ? ' width="1448" height="1086"' : ""}>${approved ? '<figcaption>Serving illustration · With chips</figcaption>' : ""}</figure>`;
+}
+
+export function renderBeefPromotion(groups,settings){
+  const items=groups.flatMap(g=>g.items),beef=items.find(i=>i.id===PULLED_ID);
+  if(!beef||beef.active===false||beef.orderable===false)return "";
+  const price=priceToPence(settings.menuPrices?.[getItemKey(beef)]||settings.menuPrices?.[beef.name]||beef.price);
+  if(!(price>0))return "";
+  const chips=items.find(i=>i.id===CHIPS_ID);
+  return '<article class="beef-promo new-product-card">'+renderBeefServingFigure(beef,"beef-promo-media")+'<div class="beef-promo-content"><div><p class="meal-eyebrow">From our kitchen</p><h3>Slow-cooked for hours.<br><em>Worth every bite.</em></h3></div><div class="beef-promo-order"><p>'+escapeMarkup(getItemDisplayName(beef))+'</p><p>On its own &pound;'+(price/100).toFixed(2)+(chips&&chips.orderable!==false&&chips.active!==false?' &nbsp;·&nbsp; With chips &pound;'+((price+CHIPS_ADD)/100).toFixed(2):'')+'</p><a class="button primary" href="#menu-pulled-beef" data-menu-category="pulled-beef" data-menu-product="pulled-beef">Build your meal</a></div></div></article>';
+}
 export function renderPublicPage(html, groups, settings) {
   const description = "Fresh food and proper coffee from an independent High Street cafe in Leominster. Browse the menu and order for collection from 33 High Street.";
   const metadata = `<link rel="canonical" href="${business.url}/" />
@@ -183,9 +199,10 @@ export function renderPublicPage(html, groups, settings) {
   // Semantic HTML is replaced by the existing single-category browser after JS loads.
   const directory = onlineMenuGroups(groups).filter(group => getGroupId(group) !== "signature-picks").map(group => `<details class="menu-directory" id="menu-${escapeMarkup(getGroupId(group))}"><summary>${escapeMarkup(group.category)}</summary>${getGroupId(group) === "pasta" ? renderPastaPromotions(groups, settings) : ""}<ul>${visibleMenuItems(group).map(({ item }) => {
     const price = settings.menuPrices?.[getItemKey(item)] || settings.menuPrices?.[item.name] || item.price;
-    return `<li><h3>${escapeMarkup(getItemDisplayName(item))}</h3>${item.description ? `<p>${escapeMarkup(item.description)}</p>` : ""}<p>${escapeMarkup(price)}</p>${allergenDisclosure(item)}${supplierGlutenFreeBadge(item)}</li>`;
+    const image = item.id === "pasta-chicken-tomato" && item.image ? `<img src="${escapeMarkup(item.image)}" alt="${escapeMarkup(getProductImageAlt(item))}" loading="lazy" style="max-width:100%;width:24rem;height:auto">` : "";
+    return `<li><h3>${escapeMarkup(getItemDisplayName(item))}</h3>${image}${item.description ? `<p>${escapeMarkup(item.description)}</p>` : ""}<p>${escapeMarkup(price)}</p>${allergenDisclosure(item)}${supplierGlutenFreeBadge(item)}</li>`;
   }).join("")}</ul></details>`).join("");
-  return html.replace("<!-- PUBLIC_METADATA -->", metadata).replace("<!-- SERVER_MENU -->", directory);
+  return html.replace("<!-- PUBLIC_METADATA -->", metadata).replace("<!-- SERVER_MENU -->", directory).replace("<!-- PULLED_BEEF_PROMO -->",renderBeefPromotion(groups,settings));
 }
 
 export function robotsText() {
