@@ -44,7 +44,7 @@ export const documentedIngredientWarnings = Object.freeze({
   "cake-orange-cake": { contains: ["Wheat (gluten)", "Egg", "Milk", "Soya"], mayContain: ["Nuts"] },
   "cake-victoria-sponge": { contains: ["Wheat (gluten)", "Egg", "Milk"], mayContain: ["Nuts"] },
   "cake-vanilla-cheesecake": { contains: ["Milk", "Egg"], mayContain: ["Nuts"] },
-  "cake-fudge-cake": { contains: ["Wheat (gluten)", "Milk", "Soya"], mayContain: ["Nuts"] },
+  "cake-fudge-cake": { contains: ["Wheat (gluten)", "Egg", "Milk", "Soya"], mayContain: ["Tree nuts"] },
   "cake-carrot-cake": { contains: ["Egg", "Milk", "Walnuts (tree nuts)"], mayContain: ["Other tree nuts"] },
   "snack-vanilla-cupcake": { contains: ["Wheat (gluten)", "Egg", "Milk", "Soya"], mayContain: ["Nuts"] },
   "snack-lemon-cupcake": { contains: ["Wheat (gluten)", "Egg", "Milk"], mayContain: ["Nuts"] },
