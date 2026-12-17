@@ -70,7 +70,34 @@ export function timeToMinutes(time) {
   return hours * 60 + minutes;
 }
 
+// One-off Café Elite closures. Match calendar days in London, not weekdays
+// or the device's local timezone. No effect on future Christmases.
+const holidayDates = ["2026-12-24", "2026-12-25", "2026-12-26", "2027-01-01"];
+const londonDateFormat = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit",
+});
+const holidayLabelFormat = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/London", day: "numeric", month: "long", year: "numeric",
+});
+
+function londonDateKey(date) {
+  const parts = Object.fromEntries(londonDateFormat.formatToParts(date).map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+export function isHolidayClosure(date = new Date()) {
+  return holidayDates.includes(londonDateKey(date));
+}
+
+export function upcomingHolidayClosures(date = new Date()) {
+  const today = londonDateKey(date);
+  return holidayDates.filter(key => key >= today).map(key => holidayLabelFormat.format(new Date(`${key}T12:00:00Z`)));
+}
+
 export function getOrderingStatus(date = new Date(), settings = siteSettings) {
+  if (isHolidayClosure(date)) {
+    return { isOpen: false, message: "The café is closed today for the holidays. Online ordering is unavailable.", today: null };
+  }
   if (!settings.ordering.enabled) {
     return {
       isOpen: false,

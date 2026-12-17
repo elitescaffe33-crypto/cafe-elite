@@ -56,7 +56,7 @@ function simulate(clock,fieldValue){
   const classes={};
   const hint={textContent:"",classList:{toggle(k,val){classes[k]=val;}}};
   const FixedDate=class extends Date {constructor(...args){super(...(args.length?args:[clock.getTime()]));}};
-  const start=source.indexOf("function syncCollectionTime() {");
+  const start=source.indexOf("function syncCollectionTime(");
   const end=source.indexOf("\nfunction validateCollectionForm()",start);
   assert.ok(start>=0&&end>start);
   const ctx={Date:FixedDate,activeSettings:defaultSiteSettings,collectionTimeInput:input,
