@@ -3,7 +3,7 @@ import {renderPulledCard,readPulledCard,refreshPulledCard} from "./pulled-beef-u
 import {renderBeefPromotion} from "./public-content.mjs";
 import { basketIdentifiers, saveBasket, restoreBasket, randomAttemptId, ATTEMPT_STORAGE_KEY } from "./basket-storage.mjs";
 import { getGroupId, getItemKey, getItemOrderName, getItemDisplayName, getProductImageAlt, pulledBeefWithChipsImage, getChoiceDisplayName, getDisplayDetails, menuData, isDrinkCustomisable, defaultDrinkMilk, MILK_CHOICES, SYRUP_MODIFIER_CHOICES, drinkSyrupSurchargePence, requiresSandwichBreadChoice, SANDWICH_BREAD_CHOICES, MUFFIN_FLAVOURS } from "./menu-data.mjs";
-import { defaultSiteSettings, getOrderingStatus, isHolidayClosure, mergeSettings, upcomingHolidayClosures } from "./site-settings.mjs";
+import { defaultSiteSettings, getOrderingStatus, isOnlineOrderingHolidayClosure, mergeSettings, upcomingHolidayHoursNote } from "./site-settings.mjs";
 
 import { allergenDisclosure, selectedAllergenSummary, renderPastaPromotions, supplierGlutenFreeBadge } from "./public-content.mjs";
 import { onlineMenuGroups, CUPCAKE_VARIANTS } from "./menu-data.mjs";
@@ -788,7 +788,7 @@ function updateOrderingControls() {
   const status = getOrderingStatus(now, activeSettings);
   const availability = syncCollectionTime(now);
   const orderingDisabled = !status.isOpen || !availability.available || !basket.length || paymentPending;
-  collectionStatus.textContent = activeSettings.services.collection && !isHolidayClosure(now) ? "Collection available" : "Collection unavailable";
+  collectionStatus.textContent = activeSettings.services.collection && !isOnlineOrderingHolidayClosure(now) ? "Collection available" : "Collection unavailable";
   deliveryStatus.textContent = activeSettings.services.delivery ? "Delivery available" : "";
   deliveryStatus.hidden = !activeSettings.services.delivery;
   orderingStatus.textContent = status.message;
@@ -807,22 +807,21 @@ function updateOrderingControls() {
 
 function renderOpeningHours(now, status) {
   const hours = getCafeHours(now, activeSettings);
-  const holiday = isHolidayClosure(now);
+  const onlineHoliday = isOnlineOrderingHolidayClosure(now);
   document.querySelector("#todayHours").textContent = hours.label;
   document.querySelector("#heroTodayHours").textContent = hours.label;
   document.querySelector("#todayOrderHours").textContent = (hours.today ? (hours.isOpen ? "Cafe open now. " : "Cafe closed now. ") : "") + status.message + " View weekly hours.";
   publicHoursList.innerHTML = Object.entries(activeSettings.ordering.days).map(([key, day]) => {
     const isToday = hours.weekday === key;
-    const isClosed = isToday && holiday;
-    const schedule = isClosed ? "Closed" : `${escapeHtml(day.open)} - ${escapeHtml(day.close)}`;
-    const orders = isClosed ? "No online orders" : `Online orders until ${escapeHtml(day.lastOrder)}`;
+    const cafeDay = isToday ? hours.today : day;
+    const schedule = cafeDay ? `${escapeHtml(cafeDay.open)} - ${escapeHtml(cafeDay.close)}` : "Closed";
+    const orders = isToday && onlineHoliday ? "No online orders" : `Online orders until ${escapeHtml(day.lastOrder)}`;
     return `<div class="public-hours-row ${isToday ? "is-today" : ""}"><strong>${escapeHtml(day.label)}${isToday ? " (today)" : ""}</strong><span>${schedule}</span><small>${orders}</small></div>`;
   }).join("");
   publicHoursNote.textContent = status.message + " All times are London local time.";
-  const holidayDates = upcomingHolidayClosures(now);
   const holidayNote = document.querySelector("#holidayHoursNote");
-  holidayNote.textContent = holidayDates.length ? `Holiday closures: ${holidayDates.join(", ")}.` : "";
-  holidayNote.hidden = !holidayDates.length;
+  holidayNote.textContent = upcomingHolidayHoursNote(now);
+  holidayNote.hidden = !holidayNote.textContent;
 }
 
 function ensureOrderingOpen() {

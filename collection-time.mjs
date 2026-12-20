@@ -1,4 +1,4 @@
-import { defaultSiteSettings, getOrderingStatus, isHolidayClosure, timeToMinutes } from "./site-settings.mjs";
+import { defaultSiteSettings, getOrderingStatus, getHolidayClosingTime, isHolidayClosure, timeToMinutes } from "./site-settings.mjs";
 
 export function getCafeHours(date = new Date(), settings = defaultSiteSettings) {
   const timezone = settings.timezone || "Europe/London";
@@ -7,7 +7,9 @@ export function getCafeHours(date = new Date(), settings = defaultSiteSettings) 
     hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: timezone,
   }).format(date);
   const [hour, minute, second] = clock.split(":").map(Number);
-  const today = settings.ordering.days[weekday];
+  const regularHours = settings.ordering.days[weekday];
+  const holidayClose = getHolidayClosingTime(date);
+  const today = regularHours && holidayClose ? { ...regularHours, close: holidayClose } : regularHours;
   const minutes = hour * 60 + minute;
   if (isHolidayClosure(date)) {
     return { weekday, today: null, minutes, second, isOpen: false, label: "Closed today" };
