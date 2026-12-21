@@ -2,7 +2,7 @@ import { createHash, createHmac, timingSafeEqual, randomUUID } from "node:crypto
 import { createReceiptQueue } from "./customer-receipts.mjs";
 import { OrderError, isRecord, isOrderEmail, canonicalItems, normaliseAndPriceOrder } from "./order-catalogue.mjs";
 import { changeOrder } from "./order-store.mjs";
-import { validateCollectionTime } from "./collection-time.mjs";
+import { AUTOMATIC_COLLECTION, getCollectionWindow, validateCollectionTime } from "./collection-time.mjs";
 import { visibleOrderReference } from "./order-reference.mjs";
 import { getOrderingStatus } from "./site-settings.mjs";
 import { ORDER_NOTES_CONSENT, NOTES_CONSENT_ERROR, orderNotesConsentEvidence } from "./order-notes-consent.mjs";
@@ -31,7 +31,7 @@ export function validateOrderRequest(payload, mode) {
   }
   if (/[\r\n]/.test(customer.name) || !/^[+0-9().\s-]+$/.test(customer.phone) || !/^[0-9]{7,15}$/.test(customer.phone.replace(/\D/g, ""))) throw new OrderError("Please enter your name and a valid phone number including area code.");
   if (customer.email && !isOrderEmail(customer.email)) throw new OrderError("Please enter a valid email address or leave it blank.");
-  if (!/^\d{2}:\d{2}$/.test(customer.collectionTime)) throw new OrderError("Please choose a valid collection time.", 422);
+  if (customer.collectionTime !== AUTOMATIC_COLLECTION && !/^\d{2}:\d{2}$/.test(customer.collectionTime)) throw new OrderError("Please choose a valid collection time.", 422);
   // Legacy clients may still send old opt-in fields. Do not collect or store them.
   if (!["collection", "online"].includes(mode)) throw new OrderError("Invalid payment method.");
   return { attemptId: payload.attemptId.toLowerCase(), mode, items: canonicalItems(payload.items), customer };
@@ -92,7 +92,11 @@ export function createOrderService({ store, loadSettings, buildMenuData, createS
     const submittedAt = now();
     const status = getOrderingStatus(submittedAt, settings);
     if (!status.isOpen) throw new OrderError(status.message, 403);
-    const timeError = validateCollectionTime(request.customer.collectionTime, submittedAt, settings);
+    // Fingerprint the stable choice first. Retries reuse the time saved for the
+    // original attempt. Resolve the exact London minute only for a new order.
+    const collectionTime = request.customer.collectionTime === AUTOMATIC_COLLECTION
+      ? getCollectionWindow(submittedAt, settings).min : request.customer.collectionTime;
+    const timeError = validateCollectionTime(collectionTime, submittedAt, settings);
     if (timeError) throw new OrderError(timeError, 422);
     const pricing = normaliseAndPriceOrder(request, buildMenuData(settings), settings);
     const c = request.customer;
@@ -102,7 +106,7 @@ export function createOrderService({ store, loadSettings, buildMenuData, createS
       type: mode === "online" ? "online" : "pay-on-collection", payment: mode === "online" ? "Stripe" : "Pay on collection",
       status: mode === "online" ? "awaiting_payment" : "pending", paymentState: mode === "online" ? "pending_online" : "pay_on_collection",
       pricing, amount: `${(pricing.total / 100).toFixed(2)} GBP`, customerName: c.name, phone: c.phone, email: c.email,
-      collectionTime: c.collectionTime, notes: c.notes,
+      collectionTime, notes: c.notes,
       ...(c.notes ? { notesConsent: orderNotesConsentEvidence(id, createdAt) } : {}),
       items: pricing.checkoutItems.map(item => `${item.quantity}x ${item.displayName} - ${(item.lineTotal / 100).toFixed(2)} GBP`).join("\n"),
       ...(drainReceipts && c.email ? { customerReceiptStatus: "pending" } : {}),

@@ -14,7 +14,7 @@ const CAFE_MUSIC_TRACKS = [];
 const CAFE_MUSIC_VOLUME = 0.1;
 
 import { isOrderEmail } from "./order-catalogue.mjs";
-import { getCafeHours, getCollectionWindow, validateCollectionTime } from "./collection-time.mjs";
+import { AUTOMATIC_COLLECTION, getCafeHours, getCollectionWindow, validateCollectionTime } from "./collection-time.mjs";
 import { priceBasket, basketDealRows, changeBasketQuantity } from "./basket-view.mjs";
 import { ORDER_NOTES_CONSENT, NOTES_CONSENT_ERROR } from "./order-notes-consent.mjs";
 
@@ -56,7 +56,9 @@ const orderingStatus = document.querySelector("#orderingStatus");
 const publicHoursList = document.querySelector("#publicHoursList");
 const publicHoursNote = document.querySelector("#publicHoursNote");
 const collectionTimeInput = orderForm.querySelector('input[name="time"]');
-collectionTimeInput.value = ""; // Each order requires an explicit collection-time choice.
+let automaticCollection = true;
+collectionTimeInput.addEventListener("input", () => { automaticCollection = false; });
+collectionTimeInput.addEventListener("blur", () => syncCollectionTime());
 const orderNotesInput = orderForm.elements.namedItem("notes");
 const notesConsentInput = orderForm.elements.namedItem("notesConsent");
 let consentedNotes = "", lastNotes = "";
@@ -108,6 +110,7 @@ try {
 function clearCheckoutAttempt() {
   attemptId = "";
   attemptFingerprint = "";
+  automaticCollection = true;
   collectionTimeInput.value = "";
   notesConsentInput.checked = false;
   consentedNotes = "";
@@ -121,7 +124,7 @@ function checkoutPayload(mode) {
     items: basketIdentifiers(basket),
     customer: {
       name: form.get("customerName") || "", phone: form.get("phone") || "",
-      email: form.get("email") || "", collectionTime: form.get("time") || "",
+      email: form.get("email") || "", collectionTime: automaticCollection ? AUTOMATIC_COLLECTION : form.get("time") || "",
       notes: form.get("notes") || "",
       ...(orderNotesInput.value.trim() ? { notesConsent: notesConsentInput.checked && consentedNotes === orderNotesInput.value.trim(), notesConsentVersion: ORDER_NOTES_CONSENT.version } : {}),
     },
@@ -241,7 +244,7 @@ function setCartStep(step, focus = true) {
   if (cartStep === "payment") {
     const data = new FormData(orderForm);
     document.querySelector("#paymentDetails").textContent = [
-      data.get("customerName"), "Today at " + data.get("time") + " (London time)",
+      data.get("customerName"),
       data.get("phone"), data.get("email"), data.get("notes"),
       "Your items and choices:", ...basket.map(item => [getItemLabel(item),isPulledMeal(item.id)?mealAllergenText(normaliseMealOptions(item.id,item.dealChoices)):""].filter(Boolean).join("\n")),
       "Please check allergies with our team before payment. Notes are not allergy approval.",
@@ -311,28 +314,42 @@ cartDrawer.addEventListener("keydown", (event) => {
   }
 });
 
-function syncCollectionTime(now = new Date()) {
+function syncCollectionTime(now = new Date(), submitting = false) {
   const availability = getCollectionWindow(now, activeSettings);
   collectionTimeInput.min = availability.min;
   collectionTimeInput.max = availability.max;
   collectionTimeInput.disabled = !availability.available;
-  // Never choose a time for the customer or show an error before submission.
-  // Time remains required and is checked against current opening hours at checkout.
+  // Leave an in-progress edit alone. Roll the default forward as time passes,
+  // while preserving a later choice and any already submitted manual attempt.
+  const editing = !submitting && document.activeElement === collectionTimeInput;
+  if (!paymentPending && !editing) {
+    if (!availability.available) {
+      collectionTimeInput.value = "";
+      automaticCollection = true;
+    } else if (automaticCollection || !collectionTimeInput.value ||
+        (!attemptFingerprint && collectionTimeInput.value <= availability.min)) {
+      automaticCollection = true;
+      collectionTimeInput.value = availability.min;
+    }
+  }
   collectionTimeInput.setCustomValidity("");
-  const notice = document.querySelector("#collectionTimeHint");
-  notice.textContent = availability.message;
-  notice.classList.toggle("is-preparation-notice", availability.available);
+  document.querySelector("#preparationDuration").textContent = activeSettings.ordering.preparationMinutes + " minutes";
+  document.querySelector("#collectionTimeHint").textContent = availability.available && automaticCollection
+    ? "Earliest time selected. You can choose a later time." : availability.message;
+  document.querySelector("#paymentCollectionTime").textContent = availability.available
+    ? "Collection today at " + collectionTimeInput.value + " (London time)" : "";
   return availability;
 }
 
 function validateCollectionForm() {
-  syncCollectionTime();
+  const now = new Date();
+  syncCollectionTime(now, true);
   const errors = [];
   for (const name of ["customerName", "phone", "email", "time"]) {
     const field = orderForm.elements.namedItem(name);
     if (name !== "time") field.setCustomValidity("");
     let message = "";
-    if (name === "time") message = validateCollectionTime(field.value, new Date(), activeSettings);
+    if (name === "time") message = validateCollectionTime(field.value, now, activeSettings);
     else if (field.required && !field.value.trim()) message = name === "customerName" ? "Enter your name for collection." : "Enter a phone number we can contact about your order.";
     else if (name === "email" && field.value && (!field.validity.valid || !isOrderEmail(field.value))) message = "Enter a valid email address, or leave this optional field empty.";
     field.setCustomValidity(message);
@@ -1061,7 +1078,7 @@ function submitOrderForm() {
       }),
     )
     .then((data) => {
-      showOrderSentMessage(data, data.collectionTime || fields.customer.collectionTime);
+      showOrderSentMessage(data, data.collectionTime || collectionTimeInput.value);
     })
     .catch((error) => {
       showCheckoutError(`Order could not be sent: ${error.message}`);

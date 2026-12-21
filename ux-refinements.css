@@ -88,8 +88,15 @@
 .information-page p { line-height: 1.7; }
 .information-page a:not(.button) { color: #735018; text-decoration: underline; }
 .cart-drawer .field-hint a { color: var(--gold-bright); text-decoration: underline; }
-/* Preparation timing is information, never a blocking collection-time validation error. */
-.cart-drawer #collectionTimeHint.is-preparation-notice { color:#ff9d92; -webkit-text-fill-color:#ff9d92; font-weight:700; line-height:1.55; }
+/* Keep the preparation estimate visible while the order form scrolls. */
+.cart-drawer .collection-estimate {
+  display: flex; flex: 0 0 auto; align-items: center; gap: 9px;
+  margin: 0; padding: 9px 12px; border-radius: 6px;
+  background: #ffedc6; color: #142b3c; font-size: 0.93rem; line-height: 1.35;
+}
+.collection-estimate svg { flex-shrink: 0; }
+.collection-estimate strong { color: inherit; white-space: nowrap; font-weight: 800; }
+.cart-drawer .payment-collection-time { margin: 0; color: var(--gold-bright); font-weight: 700; }
 .cart-drawer .notes-consent { border-top: 1px solid #a28750; padding-top: 16px; margin: 16px 0; }
 .cart-drawer .notes-consent[hidden] { display: none; }
 .cart-drawer .notes-consent h4 { color: #fff4dc; font: 700 1rem/1.4 Arial, sans-serif; margin: 0 0 10px; }

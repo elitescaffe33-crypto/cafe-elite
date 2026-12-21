@@ -57,6 +57,10 @@
         <div><p class="eyebrow">Collection order</p><h2 id="cart-title">Your basket</h2></div>
         <button class="cart-close" type="button" id="cartClose" aria-label="Close basket">Close</button>
       </div>
+      <p id="collectionEstimate" class="collection-estimate">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+        <span>Please allow <strong id="preparationDuration">20 minutes</strong> for preparation.</span>
+      </p>
       <div class="cart-drawer-body">
         <p class="cart-status" id="cartOrderingStatus" role="status"></p>
         <section id="basketStep" aria-label="Basket review">
@@ -82,8 +86,8 @@
                 <small class="field-error" id="error-email" hidden></small>
                 <small class="field-hint" id="emailReceiptHint">Enter your email for a PDF receipt if you pay online, or an order summary if you pay on collection.</small>
               </label>
-              <label for="field-time">Collection time (required)
-                <input name="time" type="time" required autocomplete="off" id="field-time" aria-describedby="error-time collectionTimeHint" />
+              <label for="field-time">Collection time (London time)
+                <input name="time" type="time" required autocomplete="off" id="field-time" aria-describedby="collectionEstimate error-time collectionTimeHint" />
                 <small class="field-error" id="error-time" hidden></small>
                 <small class="field-hint" id="collectionTimeHint"></small>
               </label>
@@ -113,6 +117,7 @@
         </section>
         <section id="paymentStep" aria-labelledby="payment-title" hidden>
           <h3 id="payment-title" tabindex="-1">Choose how to pay</h3>
+          <p id="paymentCollectionTime" class="payment-collection-time"></p>
           <p id="paymentDetails" class="payment-details"></p>
           <p class="payment-allergy-warning"><strong class="payment-allergy-title">Food allergy or intolerance?</strong> For a serious allergy, call <a href="tel:+447423772364">07423 772364</a> before paying or submitting a collection order. Use <strong>Order notes</strong> for written requests; an order note alone does not confirm an allergy request. Check information again at collection. <a href="allergens.html">Ingredients, options &amp; cross-contact information</a>.</p>
           <button class="button secondary" id="editCollectionDetails" type="button">Edit collection details</button>

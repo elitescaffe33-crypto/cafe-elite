@@ -1,3 +1,5 @@
+// The advertised preparation estimate is separate from the earliest request.
+export const MIN_COLLECTION_MINUTES = 15;
 const MIN_PREPARATION_MINUTES = 20;
 
 export const defaultSiteSettings = {

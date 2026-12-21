@@ -1,4 +1,6 @@
-import { ceilToMinute, defaultSiteSettings, getOrderingStatus, isHolidayClosure, preparationMinutes, timeToMinutes } from "./site-settings.mjs";
+import { ceilToMinute, defaultSiteSettings, getOrderingStatus, isHolidayClosure, MIN_COLLECTION_MINUTES, timeToMinutes } from "./site-settings.mjs";
+
+export const AUTOMATIC_COLLECTION = "ASAP";
 
 export function getCafeHours(date = new Date(), settings = defaultSiteSettings) {
   const timezone = settings.timezone || "Europe/London";
@@ -24,10 +26,9 @@ export function getCollectionWindow(date = new Date(), settings = defaultSiteSet
   const status = getOrderingStatus(date, settings);
   const hours = getCafeHours(date, settings);
   if (!status.isOpen || !hours.today) return { available: false, message: status.message, min: "", max: "" };
-  const prep = preparationMinutes(settings.ordering.preparationMinutes);
-  const earliest = Math.max(timeToMinutes(hours.today.open), ceilToMinute(hours.minutes, date)) + prep;
+  const earliest = Math.max(timeToMinutes(hours.today.open), ceilToMinute(hours.minutes, date)) + MIN_COLLECTION_MINUTES;
   const closing = timeToMinutes(hours.today.close);
-  const latest = Math.min(1439, Math.max(closing, timeToMinutes(hours.today.lastOrder) + prep));
+  const latest = Math.min(1439, Math.max(closing, timeToMinutes(hours.today.lastOrder) + MIN_COLLECTION_MINUTES));
   if (!Number.isFinite(earliest) || !Number.isFinite(latest) || earliest > latest) {
     return { available: false, message: "No collection times remain today. You can still browse the menu.", min: "", max: "" };
   }
@@ -35,7 +36,7 @@ export function getCollectionWindow(date = new Date(), settings = defaultSiteSet
   const min = format(earliest), max = format(latest);
   return {
     available: true, min, max,
-    message: `Earliest collection is ${min} (London time). Allow at least ${prep} minutes, longer when busy.`,
+    message: `Earliest collection is ${min} (London time).`,
   };
 }
 
