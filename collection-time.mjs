@@ -1,4 +1,4 @@
-import { defaultSiteSettings, getOrderingStatus, isHolidayClosure, timeToMinutes } from "./site-settings.mjs";
+import { ceilToMinute, defaultSiteSettings, getOrderingStatus, isHolidayClosure, preparationMinutes, timeToMinutes } from "./site-settings.mjs";
 
 export function getCafeHours(date = new Date(), settings = defaultSiteSettings) {
   const timezone = settings.timezone || "Europe/London";
@@ -24,13 +24,8 @@ export function getCollectionWindow(date = new Date(), settings = defaultSiteSet
   const status = getOrderingStatus(date, settings);
   const hours = getCafeHours(date, settings);
   if (!status.isOpen || !hours.today) return { available: false, message: status.message, min: "", max: "" };
-  // The preparation estimate is advisory, not a minimum booking lead time.
-  // Customers may request a collection time this minute or any later available minute.
-  // The last-order cutoff still controls when orders may be placed.
-  const configuredPreparation = Number(settings.ordering.preparationMinutes);
-  const prep = Number.isInteger(configuredPreparation) && configuredPreparation >= 15 && configuredPreparation <= 60
-    ? configuredPreparation : 15;
-  const earliest = Math.max(timeToMinutes(hours.today.open), hours.minutes);
+  const prep = preparationMinutes(settings.ordering.preparationMinutes);
+  const earliest = Math.max(timeToMinutes(hours.today.open), ceilToMinute(hours.minutes, date)) + prep;
   const closing = timeToMinutes(hours.today.close);
   const latest = Math.min(1439, Math.max(closing, timeToMinutes(hours.today.lastOrder) + prep));
   if (!Number.isFinite(earliest) || !Number.isFinite(latest) || earliest > latest) {
@@ -40,7 +35,7 @@ export function getCollectionWindow(date = new Date(), settings = defaultSiteSet
   const min = format(earliest), max = format(latest);
   return {
     available: true, min, max,
-    message: "Please note: collection orders usually take around 15 minutes or longer to prepare, especially during busy periods.",
+    message: `Earliest collection is ${min} (London time). Allow at least ${prep} minutes, longer when busy.`,
   };
 }
 

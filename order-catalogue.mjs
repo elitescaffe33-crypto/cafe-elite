@@ -10,6 +10,17 @@ export class OrderError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
 }
 export const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
+// Accept one mailbox only. The same check applies in the form, at checkout
+// and immediately before an automatic customer email is created.
+export function isOrderEmail(value) {
+  if (typeof value !== "string" || value.length > 254) return false;
+  const parts = value.split("@");
+  if (parts.length !== 2) return false;
+  const [local, domain] = parts;
+  const labels = domain.split(".");
+  return local.length <= 64 && local.split(".").every(part => /^[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+$/.test(part))
+    && labels.length >= 2 && labels.every(part => /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/.test(part));
+}
 const optionCategories = { coffee: "coffee", sandwich: "sandwiches", baguette: "fresh-baguettes", snack: "snacks" };
 
 export function canonicalItems(items) {

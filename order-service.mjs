@@ -1,5 +1,6 @@
 import { createHash, createHmac, timingSafeEqual, randomUUID } from "node:crypto";
-import { OrderError, isRecord, canonicalItems, normaliseAndPriceOrder } from "./order-catalogue.mjs";
+import { createReceiptQueue } from "./customer-receipts.mjs";
+import { OrderError, isRecord, isOrderEmail, canonicalItems, normaliseAndPriceOrder } from "./order-catalogue.mjs";
 import { changeOrder } from "./order-store.mjs";
 import { validateCollectionTime } from "./collection-time.mjs";
 import { visibleOrderReference } from "./order-reference.mjs";
@@ -29,7 +30,7 @@ export function validateOrderRequest(payload, mode) {
     customer.notesConsentVersion = ORDER_NOTES_CONSENT.version;
   }
   if (/[\r\n]/.test(customer.name) || !/^[+0-9().\s-]+$/.test(customer.phone) || !/^[0-9]{7,15}$/.test(customer.phone.replace(/\D/g, ""))) throw new OrderError("Please enter your name and a valid phone number including area code.");
-  if (customer.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) throw new OrderError("Please enter a valid email address or leave it blank.");
+  if (customer.email && !isOrderEmail(customer.email)) throw new OrderError("Please enter a valid email address or leave it blank.");
   if (!/^\d{2}:\d{2}$/.test(customer.collectionTime)) throw new OrderError("Please choose a valid collection time.", 422);
   // Legacy clients may still send old opt-in fields. Do not collect or store them.
   if (!["collection", "online"].includes(mode)) throw new OrderError("Invalid payment method.");
@@ -74,7 +75,9 @@ export function sessionMatchesOrder(session, order) {
   return Boolean(order?.pricing && ["online", "paid-online"].includes(order.type) && session?.id === order.stripeSessionId && session.metadata?.order_id === order.id && session.metadata?.source === "CAFE ELITE website" && session.client_reference_id === order.id && session.mode === "payment" && session.currency === order.pricing.currency && session.amount_total === order.pricing.total);
 }
 
-export function createOrderService({ store, loadSettings, buildMenuData, createStripeSession, notify, notificationsDisabled = false, origin, now = () => new Date(), log = (code, id) => console.error(code, id) }) {
+export function createOrderService({ store, loadSettings, buildMenuData, createStripeSession, notify, sendCustomerReceipt, notificationsDisabled = false, origin, now = () => new Date(), log = (code, id) => console.error(code, id) }) {
+  const drainReceipts = !notificationsDisabled && sendCustomerReceipt
+    ? createReceiptQueue({ store, sendCustomerReceipt, now, log }) : null;
   async function prepare(payload, mode) {
     const request = validateOrderRequest(payload, mode);
     const id = request.attemptId;
@@ -86,13 +89,14 @@ export function createOrderService({ store, loadSettings, buildMenuData, createS
     }
     const settings = await loadSettings();
     if (!settings.payments[mode === "online" ? "stripe" : "payOnCollection"]) throw new OrderError("This payment method is currently unavailable.", 403);
-    const status = getOrderingStatus(now(), settings);
+    const submittedAt = now();
+    const status = getOrderingStatus(submittedAt, settings);
     if (!status.isOpen) throw new OrderError(status.message, 403);
-    const timeError = validateCollectionTime(request.customer.collectionTime, now(), settings);
+    const timeError = validateCollectionTime(request.customer.collectionTime, submittedAt, settings);
     if (timeError) throw new OrderError(timeError, 422);
     const pricing = normaliseAndPriceOrder(request, buildMenuData(settings), settings);
     const c = request.customer;
-    const createdAt = now().toISOString();
+    const createdAt = submittedAt.toISOString();
     const candidate = {
       id, createdAt, revision: 0, fingerprint: hash,
       type: mode === "online" ? "online" : "pay-on-collection", payment: mode === "online" ? "Stripe" : "Pay on collection",
@@ -101,6 +105,7 @@ export function createOrderService({ store, loadSettings, buildMenuData, createS
       collectionTime: c.collectionTime, notes: c.notes,
       ...(c.notes ? { notesConsent: orderNotesConsentEvidence(id, createdAt) } : {}),
       items: pricing.checkoutItems.map(item => `${item.quantity}x ${item.displayName} - ${(item.lineTotal / 100).toFixed(2)} GBP`).join("\n"),
+      ...(drainReceipts && c.email ? { customerReceiptStatus: "pending" } : {}),
       notificationStatus: mode === "online" ? "not_ready" : "pending", processedEvents: [], checkoutOrigin: origin,
     };
     candidate.message = orderMessage(candidate);
@@ -130,8 +135,11 @@ export function createOrderService({ store, loadSettings, buildMenuData, createS
     async drainNotifications() {
       if (notificationsDisabled) return;
       try {
-        const pending = (await store.list()).filter(order => order.notificationStatus === "pending").slice(0, 20);
+        const orders = await store.list();
+        const pending = orders.filter(order => order.notificationStatus === "pending").slice(0, 20);
         for (const order of pending) await notifyOnce(order.id);
+        // Customer copies run off the checkout path using the existing 30s poll.
+        if (drainReceipts) await drainReceipts(orders);
       } catch { log("notification_queue_unavailable", ""); }
     },
     async collection(payload) {

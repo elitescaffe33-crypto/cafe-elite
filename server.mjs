@@ -4,6 +4,7 @@ import { OrderError } from "./order-catalogue.mjs";
 import { createFileOrderStore, createSupabaseOrderStore, changeOrder } from "./order-store.mjs";
 import { createCachedOrderListStore } from "./order-list-cache.mjs";
 import { orderListRepresentation, orderListNotModified } from "./order-response-etag.mjs";
+import { createOrderMailer } from "./order-mail.mjs";
 import { createOrderService, verifyWebhook } from "./order-service.mjs";
 import { mkdir, readFile, writeFile, realpath } from "node:fs/promises";
 import { isChristmasPublicFile, renderChristmasPage, serveChristmasAudio } from "./christmas-public.mjs";
@@ -15,7 +16,7 @@ import { isApprovedPublicAsset, isApprovedProductPhoto, isUploadedProductPhoto }
 import { createProductPhotoStorage, readPhotoBody, referencedUploadedPhotos } from "./product-photo-storage.mjs";
 import { applyManagedMenu, validateMenuSettings } from "./menu-management.mjs";
 import { buildMarketingContacts } from "./marketing-consent.mjs";
-import { stagingSafety, assertNotificationsAllowed, assertStagingStripeRequest, assertStagingStripeSession, DEFAULT_APP_PORT } from "./staging-safety.mjs";
+import { stagingSafety, assertStagingStripeRequest, assertStagingStripeSession, DEFAULT_APP_PORT } from "./staging-safety.mjs";
 
 const root = process.cwd();
 const safety = stagingSafety(process.env);
@@ -64,9 +65,11 @@ const rawOrderStore = hasSupabase() ? createSupabaseOrderStore(supabaseRequest) 
 const orderStore = hasSupabase() && !safety.staging
   ? createCachedOrderListStore(rawOrderStore)
   : rawOrderStore;
+const mailer = createOrderMailer({ safety, apiKey: resendApiKey, from: resendFromEmail, staffEmail: orderNotificationEmail });
 const orderService = createOrderService({ store: orderStore, loadSettings: loadOrderingSettings, buildMenuData,
   createStripeSession: (params, key) => stripeApi("/checkout/sessions", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "Idempotency-Key": key }, body: params }),
-  notify: sendOrderEmail, notificationsDisabled: safety.notificationsDisabled, origin: checkoutOrigin.origin });
+  notify: mailer.notify, sendCustomerReceipt: mailer.sendCustomerReceipt,
+  notificationsDisabled: safety.notificationsDisabled || previewMode, origin: checkoutOrigin.origin });
 const writeLimits = new Map();
 // Uploads are isolated from order storage, and never write to staging or preview.
 const photoStorage = hasSupabase() && !safety.staging && !isolatedTest ? createProductPhotoStorage({ url: supabaseUrl, secret: supabaseSecretKey }) : null;
@@ -369,24 +372,6 @@ async function createCollectionOrder(request, response) {
   catch (error) { apiError(response, error); }
 }
 
-async function sendOrderEmail({ subject, text, idempotencyKey }) {
-  assertNotificationsAllowed(safety);
-  // Owner-approved provider: Resend only. Never silently send order notes to
-  // SMTP/FormSubmit when Resend is unavailable or not configured.
-  if (!resendApiKey || !resendFromEmail || !orderNotificationEmail) {
-    throw new Error("Order notification provider is not configured. The saved order requires staff review.");
-  }
-  // Retry only the same provider with the same documented idempotency key.
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      await sendResendMail({ subject, text, idempotencyKey });
-      return;
-    } catch (error) {
-      if (attempt === 1) throw error;
-    }
-  }
-}
-
 async function stripeApi(pathname, options = {}) {
   assertStagingStripeRequest(safety, stripeSecretKey, pathname, options.body);
   const stripeResponse = await fetch(`https://api.stripe.com/v1${pathname}`, {
@@ -407,30 +392,6 @@ async function stripeApi(pathname, options = {}) {
 
 function buildContacts(orders) {
   return buildMarketingContacts(orders);
-}
-
-async function sendResendMail({ subject, text, idempotencyKey }) {
-  assertNotificationsAllowed(safety);
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${resendApiKey}`,
-      "Content-Type": "application/json",
-      "Idempotency-Key": idempotencyKey,
-    },
-    signal: AbortSignal.timeout(10_000),
-    body: JSON.stringify({
-      from: resendFromEmail,
-      to: [orderNotificationEmail],
-      subject,
-      text,
-    }),
-  });
-
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(data.message || data.error || `Resend failed with status ${response.status}`);
-  }
 }
 
 async function handleStripeWebhook(request, response) {

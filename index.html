@@ -78,8 +78,9 @@
                 <small class="field-error" id="error-phone" hidden></small>
               </label>
               <label for="field-email">Email (optional)
-                <input name="email" type="email" autocomplete="email" placeholder="Email address" id="field-email" aria-describedby="error-email" inputmode="email" />
+                <input name="email" type="email" autocomplete="email" placeholder="Email address" id="field-email" aria-describedby="emailReceiptHint error-email" inputmode="email" maxlength="254" />
                 <small class="field-error" id="error-email" hidden></small>
+                <small class="field-hint" id="emailReceiptHint">Enter your email for a PDF receipt if you pay online, or an order summary if you pay on collection.</small>
               </label>
               <label for="field-time">Collection time (required)
                 <input name="time" type="time" required autocomplete="off" id="field-time" aria-describedby="error-time collectionTimeHint" />

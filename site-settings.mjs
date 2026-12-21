@@ -1,9 +1,11 @@
+const MIN_PREPARATION_MINUTES = 20;
+
 export const defaultSiteSettings = {
   timezone: "Europe/London",
 
   ordering: {
     enabled: true,
-    preparationMinutes: 15,
+    preparationMinutes: MIN_PREPARATION_MINUTES,
     closedMessage: "Online ordering is currently closed. Please order during opening hours.",
     days: {
       monday: { label: "Monday", open: "09:00", close: "17:00", lastOrder: "16:45" },
@@ -39,7 +41,22 @@ export function setSiteSettings(nextSettings) {
   siteSettings = mergeSettings(defaultSiteSettings, nextSettings || {});
 }
 
+export function preparationMinutes(value) {
+  const minutes = typeof value === "string" ? Number(value) : value;
+  return Number.isInteger(minutes) && minutes >= MIN_PREPARATION_MINUTES && minutes <= 60
+    ? minutes : MIN_PREPARATION_MINUTES;
+}
+
 export function mergeSettings(base, overrides) {
+  const settings = mergeObjects(base, overrides);
+  // Existing saved settings may still contain the old 15-minute estimate.
+  if (settings.ordering) {
+    settings.ordering = { ...settings.ordering, preparationMinutes: preparationMinutes(settings.ordering.preparationMinutes) };
+  }
+  return settings;
+}
+
+function mergeObjects(base, overrides) {
   const output = Array.isArray(base) ? [...base] : { ...base };
 
   Object.entries(overrides || {}).forEach(([key, value]) => {
@@ -51,7 +68,7 @@ export function mergeSettings(base, overrides) {
       typeof base[key] === "object" &&
       !Array.isArray(base[key])
     ) {
-      output[key] = mergeSettings(base[key], value);
+      output[key] = mergeObjects(base[key], value);
       return;
     }
 
@@ -68,6 +85,11 @@ export function timeToMinutes(time) {
     .split(":")
     .map((part) => Number(part));
   return hours * 60 + minutes;
+}
+
+// A minute-only collection time must never shorten the preparation period.
+export function ceilToMinute(minutes, date) {
+  return minutes + (date.getUTCSeconds() || date.getUTCMilliseconds() ? 1 : 0);
 }
 
 // One-off Café Elite closures. Match calendar days in London, not weekdays
@@ -141,7 +163,7 @@ export function getOrderingStatus(date = new Date(), settings = siteSettings) {
     };
   }
 
-  if (now > lastOrder) {
+  if (ceilToMinute(now, date) > lastOrder) {
     return {
       isOpen: false,
       message: `Online ordering is closed. Last orders today were at ${today.lastOrder}.`,

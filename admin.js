@@ -540,6 +540,14 @@ function renderContact(contact) {
   `;
 }
 
+function customerReceiptLabel(order) {
+  if (order.customerReceiptStatus === "sent") return "Accepted by email provider";
+  if (order.customerReceiptStatus === "failed_uncertain") return "Delivery uncertain - check before resending";
+  if (order.status === "cancelled") return "Cancelled";
+  if (order.paymentState === "pending_online") return "Waiting for payment";
+  return order.customerReceiptStatus === "sending" ? "Sending / awaiting confirmation" : "Queued";
+}
+
 function renderOrder(order) {
   const date = new Date(order.createdAt).toLocaleString("en-GB", {
     dateStyle: "medium",
@@ -567,6 +575,7 @@ function renderOrder(order) {
       <p><b>Collection:</b> ${escapeHtml(order.collectionTime || "Not provided")}</p>
       <p><b>Total:</b> ${escapeHtml(order.amount || "Pay at collection")}</p>
       ${order.notificationStatus ? `<p><b>Order notification:</b> ${escapeHtml(({ pending: "Pending", not_ready: "Waiting for payment", sending: "Sending / awaiting delivery confirmation", sent: "Sent", failed_uncertain: "Delivery uncertain - check before resending" })[order.notificationStatus] || "Check delivery status")}</p>` : ""}
+      ${order.customerReceiptStatus ? `<p><b>Customer PDF:</b> ${customerReceiptLabel(order)}</p>` : ""}
       <pre>${escapeHtml(order.items || order.message || "")}</pre>
       ${order.notes ? `<p><b>Notes:</b> ${escapeHtml(order.notes)}</p>` : ""}
       <div class="order-tools" aria-label="Order tools">

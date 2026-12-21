@@ -13,6 +13,7 @@ const STRIPE_CHECKOUT_ENDPOINT = "/api/create-checkout-session";
 const CAFE_MUSIC_TRACKS = [];
 const CAFE_MUSIC_VOLUME = 0.1;
 
+import { isOrderEmail } from "./order-catalogue.mjs";
 import { getCafeHours, getCollectionWindow, validateCollectionTime } from "./collection-time.mjs";
 import { priceBasket, basketDealRows, changeBasketQuantity } from "./basket-view.mjs";
 import { ORDER_NOTES_CONSENT, NOTES_CONSENT_ERROR } from "./order-notes-consent.mjs";
@@ -333,7 +334,7 @@ function validateCollectionForm() {
     let message = "";
     if (name === "time") message = validateCollectionTime(field.value, new Date(), activeSettings);
     else if (field.required && !field.value.trim()) message = name === "customerName" ? "Enter your name for collection." : "Enter a phone number we can contact about your order.";
-    else if (name === "email" && !field.validity.valid) message = "Enter a valid email address, or leave this optional field empty.";
+    else if (name === "email" && field.value && (!field.validity.valid || !isOrderEmail(field.value))) message = "Enter a valid email address, or leave this optional field empty.";
     field.setCustomValidity(message);
     field.setAttribute("aria-invalid", String(Boolean(message)));
     const error = document.querySelector("#error-" + name);
@@ -1417,7 +1418,18 @@ loadSettings().then(() => {
   });
   renderBasket();
   updateOrderingControls();
-  window.setInterval(updateOrderingControls, 60_000);
+  // Advance the earliest slot as the clock rolls over, even if this page
+  // first opened halfway through a minute.
+  function scheduleRefresh() {
+    window.setTimeout(() => {
+      updateOrderingControls();
+      scheduleRefresh();
+    }, 60_000 - Date.now() % 60_000 + 10);
+  }
+  scheduleRefresh();
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) updateOrderingControls();
+  });
   showOrderSentMessage();
 });
 
