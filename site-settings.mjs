@@ -96,7 +96,8 @@ export function ceilToMinute(minutes, date) {
 
 // One-off Café Elite closures. Match calendar days in London, not weekdays
 // or the device's local timezone. No effect on future Christmases.
-const holidayDates = ["2026-12-24", "2026-12-25", "2026-12-26", "2027-01-01"];
+const holidayDates = ["2026-12-25", "2026-12-26", "2026-12-27", "2027-01-01"];
+const christmasEve = { date: "2026-12-24", close: "15:00" };
 const londonDateFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit",
 });
@@ -113,6 +114,26 @@ export function isHolidayClosure(date = new Date()) {
   return holidayDates.includes(londonDateKey(date));
 }
 
+export function getHolidayClosingTime(date = new Date()) {
+  return londonDateKey(date) === christmasEve.date ? christmasEve.close : null;
+}
+
+export function isOnlineOrderingHolidayClosure(date = new Date()) {
+  // The shop opens on Christmas Eve; the previously planned online closure stays.
+  return isHolidayClosure(date) || Boolean(getHolidayClosingTime(date));
+}
+
+export function upcomingHolidayHoursNote(date = new Date()) {
+  const notes = [];
+  if (londonDateKey(date) <= christmasEve.date) {
+    const label = holidayLabelFormat.format(new Date(`${christmasEve.date}T12:00:00Z`));
+    notes.push(`${label}: open until ${christmasEve.close}.`);
+  }
+  const closures = upcomingHolidayClosures(date);
+  if (closures.length) notes.push(`Holiday closures: ${closures.join(", ")}.`);
+  return notes.join(" ");
+}
+
 export function upcomingHolidayClosures(date = new Date()) {
   const today = londonDateKey(date);
   return holidayDates.filter(key => key >= today).map(key => holidayLabelFormat.format(new Date(`${key}T12:00:00Z`)));
@@ -121,6 +142,9 @@ export function upcomingHolidayClosures(date = new Date()) {
 export function getOrderingStatus(date = new Date(), settings = siteSettings) {
   if (isHolidayClosure(date)) {
     return { isOpen: false, message: "The café is closed today for the holidays. Online ordering is unavailable.", today: null };
+  }
+  if (getHolidayClosingTime(date)) {
+    return { isOpen: false, message: "Online ordering is unavailable today.", today: null };
   }
   if (!settings.ordering.enabled) {
     return {
