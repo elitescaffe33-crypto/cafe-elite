@@ -97,7 +97,7 @@ export function ceilToMinute(minutes, date) {
 // One-off Café Elite closures. Match calendar days in London, not weekdays
 // or the device's local timezone. No effect on future Christmases.
 const holidayDates = ["2026-12-25", "2026-12-26", "2026-12-27", "2027-01-01"];
-const christmasEve = { date: "2026-12-24", close: "15:00" };
+const christmasEve = { date: "2026-12-24", label: "Thursday", open: "09:00", close: "15:00", lastOrder: "14:45" };
 const londonDateFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit",
 });
@@ -118,9 +118,14 @@ export function getHolidayClosingTime(date = new Date()) {
   return londonDateKey(date) === christmasEve.date ? christmasEve.close : null;
 }
 
+export function getHolidayHours(date = new Date()) {
+  if (!getHolidayClosingTime(date)) return null;
+  const { label, open, close, lastOrder } = christmasEve;
+  return { label, open, close, lastOrder };
+}
+
 export function isOnlineOrderingHolidayClosure(date = new Date()) {
-  // The shop opens on Christmas Eve; the previously planned online closure stays.
-  return isHolidayClosure(date) || Boolean(getHolidayClosingTime(date));
+  return isHolidayClosure(date);
 }
 
 export function upcomingHolidayHoursNote(date = new Date()) {
@@ -143,9 +148,6 @@ export function getOrderingStatus(date = new Date(), settings = siteSettings) {
   if (isHolidayClosure(date)) {
     return { isOpen: false, message: "The café is closed today for the holidays. Online ordering is unavailable.", today: null };
   }
-  if (getHolidayClosingTime(date)) {
-    return { isOpen: false, message: "Online ordering is unavailable today.", today: null };
-  }
   if (!settings.ordering.enabled) {
     return {
       isOpen: false,
@@ -160,7 +162,7 @@ export function getOrderingStatus(date = new Date(), settings = siteSettings) {
   })
     .format(date)
     .toLowerCase();
-  const today = settings.ordering.days[weekday];
+  const today = getHolidayHours(date) ?? settings.ordering.days[weekday];
 
   if (!today) {
     return {

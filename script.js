@@ -833,7 +833,7 @@ function renderOpeningHours(now, status) {
     const isToday = hours.weekday === key;
     const cafeDay = isToday ? hours.today : day;
     const schedule = cafeDay ? `${escapeHtml(cafeDay.open)} - ${escapeHtml(cafeDay.close)}` : "Closed";
-    const orders = isToday && onlineHoliday ? "No online orders" : `Online orders until ${escapeHtml(day.lastOrder)}`;
+    const orders = isToday && onlineHoliday ? "No online orders" : `Online orders until ${escapeHtml((cafeDay ?? day).lastOrder)}`;
     return `<div class="public-hours-row ${isToday ? "is-today" : ""}"><strong>${escapeHtml(day.label)}${isToday ? " (today)" : ""}</strong><span>${schedule}</span><small>${orders}</small></div>`;
   }).join("");
   publicHoursNote.textContent = status.message + " All times are London local time.";

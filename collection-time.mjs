@@ -1,4 +1,4 @@
-import { ceilToMinute, defaultSiteSettings, getOrderingStatus, getHolidayClosingTime, isHolidayClosure, MIN_COLLECTION_MINUTES, timeToMinutes } from "./site-settings.mjs";
+import { ceilToMinute, defaultSiteSettings, getOrderingStatus, getHolidayHours, isHolidayClosure, MIN_COLLECTION_MINUTES, timeToMinutes } from "./site-settings.mjs";
 
 export const AUTOMATIC_COLLECTION = "ASAP";
 
@@ -9,9 +9,7 @@ export function getCafeHours(date = new Date(), settings = defaultSiteSettings) 
     hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: timezone,
   }).format(date);
   const [hour, minute, second] = clock.split(":").map(Number);
-  const regularHours = settings.ordering.days[weekday];
-  const holidayClose = getHolidayClosingTime(date);
-  const today = regularHours && holidayClose ? { ...regularHours, close: holidayClose } : regularHours;
+  const today = getHolidayHours(date) ?? settings.ordering.days[weekday];
   const minutes = hour * 60 + minute;
   if (isHolidayClosure(date)) {
     return { weekday, today: null, minutes, second, isOpen: false, label: "Closed today" };
