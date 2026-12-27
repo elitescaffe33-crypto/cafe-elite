@@ -96,7 +96,7 @@ export function ceilToMinute(minutes, date) {
 
 // One-off Café Elite closures. Match calendar days in London, not weekdays
 // or the device's local timezone. No effect on future Christmases.
-const holidayDates = ["2026-12-25", "2026-12-26", "2026-12-27", "2027-01-01"];
+const holidayDates = ["2026-12-25", "2026-12-26", "2027-01-01"];
 const christmasEve = { date: "2026-12-24", label: "Thursday", open: "09:00", close: "15:00", lastOrder: "14:45" };
 const londonDateFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit",
@@ -180,13 +180,14 @@ export function getOrderingStatus(date = new Date(), settings = siteSettings) {
   }).format(date);
 
   const now = timeToMinutes(currentTime);
-  const open = timeToMinutes(today.open);
+  // Accept pre-orders from 09:00 on this one date; collection still uses Sunday opening hours.
+  const open = timeToMinutes(londonDateKey(date) === "2026-12-27" ? "09:00" : today.open);
   const lastOrder = timeToMinutes(today.lastOrder);
 
   if (now < open) {
     return {
       isOpen: false,
-      message: `Online ordering opens today at ${today.open}.`,
+      message: `Online ordering opens today at ${String(Math.floor(open / 60)).padStart(2, "0")}:${String(open % 60).padStart(2, "0")}.`,
       today,
     };
   }
