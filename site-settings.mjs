@@ -98,6 +98,7 @@ export function ceilToMinute(minutes, date) {
 // or the device's local timezone. No effect on future Christmases.
 const holidayDates = ["2026-12-25", "2026-12-26", "2026-12-27", "2027-01-01"];
 const christmasEve = { date: "2026-12-24", label: "Thursday", open: "09:00", close: "15:00", lastOrder: "14:45" };
+const newYearsEve = { date: "2026-12-31", label: "Thursday", open: "09:00", close: "17:00", lastOrder: "16:45" };
 const londonDateFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit",
 });
@@ -115,12 +116,14 @@ export function isHolidayClosure(date = new Date()) {
 }
 
 export function getHolidayClosingTime(date = new Date()) {
-  return londonDateKey(date) === christmasEve.date ? christmasEve.close : null;
+  return getHolidayHours(date)?.close ?? null;
 }
 
 export function getHolidayHours(date = new Date()) {
-  if (!getHolidayClosingTime(date)) return null;
-  const { label, open, close, lastOrder } = christmasEve;
+  const key = londonDateKey(date);
+  const special = [christmasEve, newYearsEve].find(day => day.date === key);
+  if (!special) return null;
+  const { label, open, close, lastOrder } = special;
   return { label, open, close, lastOrder };
 }
 
@@ -133,6 +136,11 @@ export function upcomingHolidayHoursNote(date = new Date()) {
   if (londonDateKey(date) <= christmasEve.date) {
     const label = holidayLabelFormat.format(new Date(`${christmasEve.date}T12:00:00Z`));
     notes.push(`${label}: open until ${christmasEve.close}.`);
+  }
+  const today = londonDateKey(date);
+  if (today >= "2026-12-30" && today <= newYearsEve.date) {
+    const label = holidayLabelFormat.format(new Date(`${newYearsEve.date}T12:00:00Z`));
+    notes.push(`${label}: open 09:00–${newYearsEve.close}; online orders until ${newYearsEve.lastOrder}.`);
   }
   const closures = upcomingHolidayClosures(date);
   if (closures.length) notes.push(`Holiday closures: ${closures.join(", ")}.`);
